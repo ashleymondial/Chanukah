@@ -460,29 +460,65 @@
             }
         }
 
+        // Fallback first-candle dates (evening), used only if the browser
+        // cannot do Hebrew calendar maths. Month is 0-based (11 = December).
+        const FALLBACK_FIRST_EVENING = {
+            2024: [11, 25], 2025: [11, 14], 2026: [11, 4], 2027: [11, 24],
+            2028: [11, 12], 2029: [11, 1], 2030: [11, 20], 2031: [11, 9],
+            2032: [10, 27], 2033: [11, 16], 2034: [11, 6], 2035: [11, 25]
+        };
+
+        // Work out the evening the first candle is lit for a given year.
+        // Chanukah begins on 25 Kislev; the first candle is lit the evening before.
+        function getFirstEvening(year) {
+            try {
+                const fmt = new Intl.DateTimeFormat('en-u-ca-hebrew', { day: 'numeric', month: 'long' });
+                for (let d = new Date(year, 10, 15); d <= new Date(year, 11, 31); d.setDate(d.getDate() + 1)) {
+                    const parts = fmt.formatToParts(d);
+                    const month = parts.find(p => p.type === 'month').value;
+                    const day = parseInt(parts.find(p => p.type === 'day').value, 10);
+                    if (month === 'Kislev' && day === 25) {
+                        const evening = new Date(d);
+                        evening.setDate(evening.getDate() - 1);
+                        return evening;
+                    }
+                }
+            } catch (e) { /* fall through to table */ }
+            const f = FALLBACK_FIRST_EVENING[year];
+            return f ? new Date(year, f[0], f[1]) : null;
+        }
+
+        let hanukkahStart = null;
+
         // Calculate which night of Hanukkah it is
         function getHanukkahNight() {
             const now = new Date();
-            
-            // Hanukkah 2025: December 14-22
-            // Night 1 starts evening of Dec 14
-            const hanukkahStart = new Date(2025, 11, 14); // Dec 14, 2025
-            const hanukkahEnd = new Date(2025, 11, 22, 23, 59, 59); // Dec 22, 2025
-            
-            // For testing outside Hanukkah dates, you can override:
-            // return 5; // Uncomment to test specific night
-            
-            if (now < hanukkahStart) {
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const DAY = 1000 * 60 * 60 * 24;
+
+            // For testing a specific night, you can override:
+            // return 5;
+
+            // Chanukah can run into early January, so check last year's first
+            const lastYear = getFirstEvening(today.getFullYear() - 1);
+            if (lastYear && Math.round((today - lastYear) / DAY) < 8) {
+                hanukkahStart = lastYear;
+            } else {
+                hanukkahStart = getFirstEvening(today.getFullYear());
+            }
+            if (!hanukkahStart) return 0;
+
+            const daysDiff = Math.round((today - hanukkahStart) / DAY);
+
+            if (daysDiff < 0) {
                 return 0; // Before Hanukkah
             }
-            
-            if (now > hanukkahEnd) {
+
+            if (daysDiff > 7) {
                 return 9; // After Hanukkah (show all candles)
             }
-            
-            // Calculate night (1-8)
-            const daysDiff = Math.floor((now - hanukkahStart) / (1000 * 60 * 60 * 24));
-            return Math.min(daysDiff + 1, 8);
+
+            return daysDiff + 1; // Night 1-8
         }
 
         // Light candles with animation
@@ -491,12 +527,14 @@
             const ambientGlow = document.getElementById('ambientGlow');
             
             if (night === 0) {
-                nightIndicator.textContent = 'Hanukkah begins December 14';
+                nightIndicator.textContent = hanukkahStart
+                    ? `Hanukkah begins ${hanukkahStart.toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}`
+                    : 'Hanukkah is coming';
                 return;
             }
-            
+
             if (night === 9) {
-                nightIndicator.textContent = 'Hanukkah 2025 has ended';
+                nightIndicator.textContent = `Hanukkah ${hanukkahStart.getFullYear()} has ended`;
                 night = 8; // Show all candles lit
             } else {
                 const ordinals = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'];
