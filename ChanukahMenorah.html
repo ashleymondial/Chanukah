@@ -304,6 +304,36 @@
             opacity: 1;
         }
     </style>
+    <script>
+        // Diagnostic panel: only shows when the link ends in ?debug=1
+        (function () {
+            if (location.search.indexOf('debug=1') === -1) return;
+            var lines = [];
+            function show(msg) {
+                lines.push(msg);
+                var box = document.getElementById('debugBox');
+                if (!box) {
+                    box = document.createElement('div');
+                    box.id = 'debugBox';
+                    box.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#fff;color:#000;font:22px/1.4 Arial,sans-serif;padding:12px;white-space:pre-wrap;word-break:break-all;';
+                    (document.body || document.documentElement).appendChild(box);
+                }
+                box.textContent = lines.join('\n');
+            }
+            window.onerror = function (m, src, line) { show('ERROR: ' + m + ' (line ' + line + ')'); };
+            window.addEventListener('load', function () {
+                setTimeout(function () {
+                    var st = document.getElementById('stage');
+                    show('Browser: ' + navigator.userAgent);
+                    show('Window: ' + window.innerWidth + ' x ' + window.innerHeight + '   Zoom on html/body: ' + (document.documentElement.style.zoom || '-') + ' / ' + (document.body.style.zoom || '-'));
+                    show('Stage size: ' + st.offsetWidth + ' x ' + st.offsetHeight + '   Transform: ' + (st.style.transform || 'none'));
+                    var r = st.getBoundingClientRect();
+                    show('Stage on screen: left ' + Math.round(r.left) + ', top ' + Math.round(r.top) + ', ' + Math.round(r.width) + ' x ' + Math.round(r.height));
+                    show('Night: ' + document.getElementById('nightIndicator').textContent);
+                }, 4000);
+            });
+        })();
+    </script>
 </head>
 <body>
     <div class="stars" id="stars"></div>
