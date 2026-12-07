@@ -580,17 +580,26 @@
             });
         }
 
-        // Scale the whole display so it fits and stays centred on any screen
+        // Scale the whole display so it fits and stays centred on any screen.
+        // Never scales to zero: if the window has no size yet, it waits and tries again.
         function fitStage() {
             const stage = document.getElementById('stage');
             stage.style.transform = 'none';
             const w = stage.offsetWidth;
             const h = stage.offsetHeight;
-            const scale = Math.min((window.innerWidth * 0.92) / w, (window.innerHeight * 0.92) / h);
-            stage.style.transform = `scale(${scale})`;
+            const vw = window.innerWidth || document.documentElement.clientWidth;
+            const vh = window.innerHeight || document.documentElement.clientHeight;
+            if (!w || !h || !vw || !vh) return;
+            const scale = Math.min((vw * 0.92) / w, (vh * 0.92) / h);
+            if (scale > 0 && isFinite(scale)) {
+                stage.style.transform = 'scale(' + scale + ')';
+            }
         }
 
         window.addEventListener('resize', fitStage);
+        window.addEventListener('load', fitStage);
+        // Signage players and previews can size the page late, so re-check regularly
+        setInterval(fitStage, 1000);
 
         // Initialize
         document.addEventListener('DOMContentLoaded', () => {
